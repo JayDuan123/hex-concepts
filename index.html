@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>H&amp;E and mIF concept maps</title>
-<meta name="claude:search" content="UMAP maps of the concepts in two sparse-autoencoder dictionaries for colorectal cancer tissue, one for H&amp;E and one for multiplex immunofluorescence (mIF), each coloured by its 24 clusters. Switch between the two maps with the tabs. Hover a point to see the tissue tiles where that concept fires, with the matching immunofluorescence, click it for its marker profile, or pick a cluster in the legend to highlight it. Looks like a coloured scatter-plot atlas with a cluster legend beside it.">
+<meta name="claude:search" content="UMAP maps of the concepts in two sparse-autoencoder dictionaries for colorectal cancer tissue, one for H&amp;E and one for multiplex immunofluorescence (mIF), each coloured by its 24 clusters. Switch between the two maps with the tabs, or open the concept flow from H&amp;E concepts through protein concepts to the predicted markers. Hover a point to see the tissue tiles where that concept fires, with the matching immunofluorescence, click it for its marker profile, or pick a cluster in the legend to highlight it. Looks like a coloured scatter-plot atlas with a cluster legend beside it.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -38,6 +38,13 @@ button:focus-visible{outline:2px solid var(--eos);outline-offset:2px}
 nav{display:flex;gap:6px;padding:10px max(4vw,16px) 0;border-bottom:1px solid var(--line)}
 nav button{font:600 15px Inter,sans-serif;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:10px 14px;min-height:44px;cursor:pointer}
 nav button[aria-selected=true]{color:var(--ink);border-color:var(--eos)}
+#sv{display:block;width:100%}#sv .bd:hover{fill-opacity:.8}
+#paths{margin-top:18px}.pl{display:grid;gap:4px}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr) 18px auto;gap:8px;align-items:center;font-size:13px;padding:4px;border-radius:8px}
+.pr:hover{background:var(--bg)}.pr a{display:flex;gap:8px;align-items:center;color:var(--ink);text-decoration:none;min-width:0}
+.pr a span:last-child{min-width:0}.pr small{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr .th{flex:none;width:44px;height:44px;border-radius:4px;background-repeat:no-repeat;background-color:var(--line)}
+.ar{color:var(--mute)}.val{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
 #loading{padding:30px max(4vw,16px);color:var(--mute)}
 dialog{width:min(1100px,96vw);max-height:92vh;border:0;border-radius:12px;padding:0;background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#0008}
@@ -70,16 +77,17 @@ footer p{max-width:90ch;margin:0 0 8px}
 <h1>H&amp;E and mIF concept maps</h1>
 <p>Every concept of the H&amp;E dictionary and of the mIF (protein) dictionary, placed by where it fires on 50,000 Orion colorectal cancer tiles and coloured by that dictionary's 24 clusters. Concepts that light up the same tissue sit together.</p>
 </header>
-<nav role="tablist"><button id="tab-h" role="tab" aria-selected="true">H&amp;E concepts</button><button id="tab-p" role="tab" aria-selected="false">mIF concepts</button></nav>
+<nav role="tablist"><button id="tab-h" role="tab" aria-selected="true">H&amp;E concepts</button><button id="tab-p" role="tab" aria-selected="false">mIF concepts</button><button id="tab-f" role="tab" aria-selected="false">Concept flow</button></nav>
 <div id="loading">Loading concepts…</div>
 <main hidden id="app">
-<div id="wrap"><canvas id="cv" aria-label="UMAP of H&E concepts coloured by 24 morphology clusters"></canvas><p id="hint">Hover a point for its tiles; click it for details. Pick a cluster on the right to highlight it.</p></div>
+<div id="wrap"><canvas id="cv" aria-label="UMAP of H&E concepts coloured by 24 morphology clusters"></canvas><svg id="sv" hidden width="100%" role="img" aria-label="Flow from H&amp;E clusters through mIF clusters to predicted markers"></svg><p id="hint">Hover a point for its tiles; click it for details. Pick a cluster on the right to highlight it.</p><div id="paths" hidden></div></div>
 <aside><h2 id="lgt">24 clusters</h2><div id="lg"></div><button id="clear" hidden>Show all clusters</button></aside>
 </main>
 <div id="tip" hidden></div>
 <dialog id="dlg"><button id="close" aria-label="Close">Close</button><article id="detail"></article></dialog>
 <footer class="band">
 <p><b>Map.</b> Each concept is its activation pattern over 50,000 random Orion tiles (square-root activations, normalised, PCA to 64 dimensions), embedded with UMAP (cosine, 20 neighbours); concepts firing on fewer than 5 of those tiles are left off. H&amp;E clusters come from neighbourhood co-activation and are named by morphology; mIF clusters come from co-activation plus decoder direction and are named by the measured marker most enriched in their tiles, grouped by that marker's cell type. Grey mIF points fire too rarely to have been clustered. Each cluster's number is written at the median position of its points.</p>
+<p><b>Concept flow.</b> The model predicts each marker as H&amp;E concepts → sparse graph → mIF concepts (top 32 kept) → prediction head. Integrated gradients (zero baseline, 32 steps, 4,096 validation tiles) at the mIF layer are split exactly onto graph edges as z_j·W_ij·ḡ_i, so each H&amp;E concept → mIF concept → marker path gets its own attribution and the bands add up at every layer. Band width is the mean absolute path attribution; edges into mIF concepts that fire too rarely to be clustered are pooled as "unclustered mIF".</p>
 <p><b>Details.</b> Tiles are 112 µm fields, at most one per slide, ranked by activation; below each is the same field in immunofluorescence (green: the concept's top measured marker, magenta: second, blue: DAPI). The marker profile is the mean measured intensity (log1p, z-scored) of the 200 most activating tiles; attribution is integrated gradients through the prediction head (seed 0).</p>
 <p>H&amp;E dictionary trained on TCGA-COAD/READ GigaPath-O features; mIF dictionary trained on KRONOS2 embeddings of 29 Orion training slides. Images: Orion CRC (Lin et al., Nature Cancer 2023).</p>
 </footer>
@@ -126,7 +134,7 @@ function bg(it, ti, row, size) {
   return `background-image:url(atlas/${it.atlas}.jpg);background-size:${W}px ${H}px;background-position:-${ti * px * s}px -${(it.row * 2 + row) * px * s}px`;
 }
 function init() {
-  for (const k of ['h', 'p']) $('tab-' + k).onclick = () => setMap(k);
+  for (const k of ['h', 'p', 'f']) $('tab-' + k).onclick = () => setMap(k);
   $('clear').onclick = () => { sel = null; syncLegend(); draw(); };
   const cv = $('cv'); cv.onmousemove = hover; cv.onmouseleave = () => { hov = null; $('tip').hidden = true; draw(); };
   cv.onclick = e => { const it = pick(e); if (it) location.hash = `${m}-${it.id}`; };
@@ -140,7 +148,10 @@ function init() {
 }
 function setMap(k) {
   m = k; sel = null; hov = null; $('tip').hidden = true;
-  for (const t of ['h', 'p']) $('tab-' + t).setAttribute('aria-selected', t === k);
+  for (const t of ['h', 'p', 'f']) $('tab-' + t).setAttribute('aria-selected', t === k);
+  if (k === 'f') return enterFlow();
+  $('cv').hidden = false; $('sv').hidden = true; $('paths').hidden = true;
+  $('hint').textContent = 'Hover a point for its tiles; click it for details. Pick a cluster on the right to highlight it.';
   const c = U[k], arr = k === 'h' ? D.H : D.P;
   P = arr.map(it => ({ it, x: c[2 * it.id], y: c[2 * it.id + 1] })).filter(p => p.x >= 0);
   const n = {}; for (const p of P) n[ck(p.it)] = (n[ck(p.it)] || 0) + 1;
@@ -155,6 +166,7 @@ function setMap(k) {
 function syncLegend() { for (const b of $('lg').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.k === sel); $('clear').hidden = sel === null; }
 function geom() { const cv = $('cv'), w = cv.clientWidth, h = Math.min(w, Math.max(420, innerHeight - 120)); return { cv, w, h, X: x => 14 + x * (w - 28), Y: y => 14 + (1 - y) * (h - 28) }; }
 function draw() {
+  if (m === 'f') return drawFlow();
   if (!D || !P.length) return; const { cv, w, h, X, Y } = geom(), dpr = devicePixelRatio || 1;
   cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + 'px'; const x = cv.getContext('2d'); x.scale(dpr, dpr);
   const order = [...P].sort((a, b) => (ck(a.it) >= 0) - (ck(b.it) >= 0));
@@ -183,7 +195,7 @@ function hover(e) {
     <div class="strip" style="width:${sz * nt}px;height:${sz}px;${bg(it, 0, 0, sz)}"></div><div class="strip" style="width:${sz * nt}px;height:${sz}px;${bg(it, 0, 1, sz)}"></div>`;
   t.hidden = false; t.style.left = Math.min(innerWidth - 310, e.clientX + 14) + 'px'; t.style.top = Math.min(innerHeight - 170, e.clientY + 14) + 'px';
 }
-function route() { const r = /^#([hp])-(\d+)$/.exec(location.hash); if (r) { if (r[1] !== m) setMap(r[1]); show(+r[2]); } else if ($('dlg').open) $('dlg').close(); }
+function route() { const r = /^#([hp])-(\d+)$/.exec(location.hash); if (r) { if (m === 'f') { m = r[1]; show(+r[2]); m = 'f'; } else { if (r[1] !== m) setMap(r[1]); show(+r[2]); } } else if ($('dlg').open) $('dlg').close(); }
 function bars(vals, scale, dp) {
   return D.markers.map((mk, i) => { const v = vals[i], w = Math.min(50, Math.abs(v) / scale * 50);
     return `<div class="bar"><span>${mk}</span><span class="tr"><span class="f" style="${v >= 0 ? 'left:50%' : `left:${50 - w}%`};width:${w}%;background:var(${v >= 0 ? '--pos' : '--neg'})"></span></span><span>${v.toFixed(dp)}</span></div>`; }).join('');
@@ -201,6 +213,86 @@ function show(id) {
   <div><h3>What the model uses it for</h3><div class="bars">${bars(it.igs.map(v => v / igmax), 1, 2)}</div><p class="note">Signed attribution per predicted marker, scaled to the largest (${igmax.toExponential(1)}).</p></div></div>`;
   if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0;
 }
+// ---- concept flow: H&E cluster -> mIF cluster -> marker (exact path IG) ----
+let PATH = null, fsel = null;
+const MORD = ['Pan-CK', 'E-cadherin', 'Ki67', 'CD45', 'CD3e', 'CD4', 'CD8a', 'FOXP3', 'CD45RO', 'PD-1', 'CD20', 'CD68', 'CD163', 'PD-L1', 'CD31', 'SMA'];
+const SVGNS = 'http://www.w3.org/2000/svg';
+async function enterFlow() {
+  $('cv').hidden = true; $('sv').hidden = false; $('paths').hidden = false;
+  $('hint').textContent = 'Band width = attribution flowing along that link (exact path decomposition of integrated gradients). Pick a marker on the right to follow one prediction; then pink raises it, blue lowers it. Hover a band or node for its value.';
+  $('lgt').textContent = 'Prediction target';
+  $('lg').innerHTML = `<div class="lg"><button data-k="-1" aria-pressed="${fsel === null}"><i style="background:var(--ink)"></i><b>All</b><span>all 16 markers</span><em></em></button>${MORD.map(mk => { const i = D.markers.indexOf(mk);
+    return `<button data-k="${i}" aria-pressed="${fsel === i}"><i style="background:var(--eos)"></i><b>${esc(mk)}</b><span>test r ${D.summary.B_marker[i].toFixed(2)}</span><em></em></button>`; }).join('')}</div>`;
+  for (const b of $('lg').querySelectorAll('button')) b.onclick = () => { const k = +b.dataset.k; fsel = k < 0 ? null : k; for (const x of $('lg').querySelectorAll('button')) x.setAttribute('aria-pressed', x === b); drawFlow(); };
+  $('clear').hidden = true;
+  if (!PATH) { $('paths').textContent = 'Loading paths…'; PATH = await (await fetch('path.json')).json(); }
+  if (m === 'f') drawFlow();
+}
+function flowData() {
+  const E = PATH, n = E.h.length, mk = fsel, pcIdx = p => { const it = IDX.p.get(p); return it && it.pc >= 0 ? it.pc : 24; };
+  const L1 = new Map(), L2 = new Map(), paths = [];
+  for (let e = 0; e < n; e++) {
+    const hc = IDX.h.get(E.h[e]).cl, pc = pcIdx(E.p[e]);
+    const ms = mk === null ? [...Array(16).keys()] : [mk];
+    let tot = 0, sg = 0;
+    for (const q of ms) { const a = E.a[e * 16 + q], v = Math.abs(a); tot += v; sg += a;
+      const k2 = pc + '|' + q, o2 = L2.get(k2) || { s: pc, t: q, v: 0, sg: 0 }; o2.v += v; o2.sg += a; L2.set(k2, o2); }
+    const k1 = hc + '|' + pc, o1 = L1.get(k1) || { s: hc, t: pc, v: 0, sg: 0 }; o1.v += tot; o1.sg += sg; L1.set(k1, o1);
+    paths.push({ e, v: tot, sg });
+  }
+  return { L1: [...L1.values()], L2: [...L2.values()], paths: paths.sort((a, b) => b.v - a.v) };
+}
+function drawFlow() {
+  if (!PATH || m !== 'f') return;
+  const sv = $('sv'), W = sv.clientWidth || 800, H = Math.max(560, Math.min(900, innerHeight - 140)), { L1, L2, paths } = flowData();
+  sv.setAttribute('viewBox', `0 0 ${W} ${H}`); sv.setAttribute('height', H); sv.innerHTML = '';
+  const hOrd = [...D.clusters].sort((a, b) => a.grp - b.grp || a.id - b.id).map(c => c.id);
+  const pOrd = [...D.pclusters].sort((a, b) => a.grp - b.grp || a.id - b.id).map(c => c.id).concat([24]);
+  const mOrd = MORD.map(x => D.markers.indexOf(x));
+  const sum = (L, key, id) => L.filter(l => l[key] === id).reduce((s, l) => s + l.v, 0);
+  const cols = [{ ids: hOrd, val: id => sum(L1, 's', id) }, { ids: pOrd, val: id => Math.max(sum(L1, 't', id), sum(L2, 's', id)) }, { ids: mOrd, val: id => sum(L2, 't', id) }];
+  const narrow = W < 640, NW = 12, X = narrow ? [70, W / 2 - 6, W - 70] : [190, W / 2 - 6, W - 120], gap = 3, pad = 8;
+  let k = Infinity;
+  for (const c of cols) { const vs = c.ids.map(c.val).filter(v => v > 0), tot = vs.reduce((a, b) => a + b, 0); c.vs = vs; if (tot) k = Math.min(k, (H - 2 * pad - gap * (vs.length - 1)) / tot); }
+  const pos = [new Map(), new Map(), new Map()];
+  cols.forEach((c, ci) => { let y = pad; for (const id of c.ids) { const v = c.val(id); if (!(v > 0)) continue; pos[ci].set(id, { y, h: v * k, v, out: y, inn: y }); y += v * k + gap; } });
+  const pcol = id => id === 24 ? '#9996' : COL.p[id], ink = getComputedStyle(document.body).color;
+  const band = (x1, y1, x2, y2, h, fill, title) => {
+    const p = document.createElementNS(SVGNS, 'path'), xm = (x1 + x2) / 2;
+    p.setAttribute('d', `M${x1},${y1}C${xm},${y1} ${xm},${y2} ${x2},${y2}L${x2},${y2 + h}C${xm},${y2 + h} ${xm},${y1 + h} ${x1},${y1 + h}Z`);
+    p.setAttribute('fill', fill); p.setAttribute('fill-opacity', '.42'); p.classList.add('bd');
+    const t = document.createElementNS(SVGNS, 'title'); t.textContent = title; p.appendChild(t); sv.appendChild(p);
+  };
+  const sgnCol = l => fsel === null ? null : (l.sg >= 0 ? 'var(--pos)' : 'var(--neg)');
+  const tot = paths.reduce((a, p) => a + p.v, 0) || 1, pct = v => (100 * v / tot).toFixed(1) + '%';
+  const nameH = id => `cl${String(id).padStart(2, '0')} ${D.clusters[id].name}`, nameP = id => id === 24 ? 'unclustered mIF' : `mc${String(id).padStart(2, '0')} ${D.pclusters[id].name}`;
+  for (const l of [...L1].sort((a, b) => (pos[1].get(a.t)?.y ?? 0) - (pos[1].get(b.t)?.y ?? 0))) {
+    const a = pos[0].get(l.s), b = pos[1].get(l.t); if (!a || !b) continue; const h = l.v * k;
+    band(X[0] + NW, a.out, X[1], b.inn, h, sgnCol(l) || COL.h[l.s], `${nameH(l.s)} → ${nameP(l.t)}: ${pct(l.v)}`); a.out += h; b.inn += h;
+  }
+  for (const l of [...L2].sort((a, b) => (pos[2].get(a.t)?.y ?? 0) - (pos[2].get(b.t)?.y ?? 0))) {
+    const a = pos[1].get(l.s), b = pos[2].get(l.t); if (!a || !b) continue; const h = l.v * k;
+    band(X[1] + NW, a.out, X[2], b.inn, h, sgnCol(l) || pcol(l.s), `${nameP(l.s)} → ${D.markers[l.t]}: ${pct(l.v)}`); a.out += h; b.inn += h;
+  }
+  const lab = (x, y, txt, anchor) => { const t = document.createElementNS(SVGNS, 'text'); t.setAttribute('x', x); t.setAttribute('y', y); t.setAttribute('text-anchor', anchor); t.setAttribute('dominant-baseline', 'middle'); t.setAttribute('font-size', '12'); t.setAttribute('fill', ink); t.textContent = txt; sv.appendChild(t); };
+  const node = (ci, id, fill, txt, side) => { const p = pos[ci].get(id); if (!p) return; const r = document.createElementNS(SVGNS, 'rect');
+    r.setAttribute('x', X[ci]); r.setAttribute('y', p.y); r.setAttribute('width', NW); r.setAttribute('height', Math.max(1, p.h)); r.setAttribute('fill', fill); r.setAttribute('rx', 2);
+    const t = document.createElementNS(SVGNS, 'title'); t.textContent = `${txt}: ${pct(p.v)}`; r.appendChild(t); sv.appendChild(r);
+    if (p.h >= 9) lab(side < 0 ? X[ci] - 5 : X[ci] + NW + 5, p.y + p.h / 2, narrow && ci < 2 ? txt.split(' ')[0] : txt, side < 0 ? 'end' : 'start'); };
+  for (const id of hOrd) node(0, id, COL.h[id], nameH(id), -1);
+  for (const id of pOrd) node(1, id, pcol(id), nameP(id), 1);
+  for (const id of mOrd) node(2, id, 'var(--ink)', D.markers[id], 1);
+  for (const [x, t] of [[X[0] + NW / 2, 'H&E clusters'], [X[1] + NW / 2, 'mIF clusters'], [X[2] + NW / 2, fsel === null ? 'predicted markers' : 'predicted ' + D.markers[fsel]]]) { const e = document.createElementNS(SVGNS, 'text'); e.setAttribute('x', x); e.setAttribute('y', H - 2); e.setAttribute('text-anchor', 'middle'); e.setAttribute('font-size', '13'); e.setAttribute('font-weight', '600'); e.setAttribute('fill', ink); e.textContent = t; sv.appendChild(e); }
+  // top individual paths
+  const top = paths.slice(0, 20), th = (it, row) => it ? `<span class="th" style="${bg(it, 0, row, 44)}"></span>` : '<span class="th"></span>';
+  $('paths').innerHTML = `<h3>Strongest individual paths${fsel === null ? ' (all markers)' : ' for ' + esc(D.markers[fsel])}</h3><div class="pl">${top.map(p => {
+    const h = IDX.h.get(PATH.h[p.e]), q = IDX.p.get(PATH.p[p.e]);
+    return `<div class="pr"><a href="#h-${h.id}">${th(h, 0)}<span><b>H${h.id}</b><small>${esc(h.lab)} · cl${String(h.cl).padStart(2, '0')}</small></span></a><span class="ar">→</span>
+      <a href="#p-${q.id}">${th(q, 1)}<span><b>P${q.id}</b><small>${esc(q.lab)}</small></span></a><span class="ar">→</span>
+      <span class="val" style="color:${fsel === null ? 'var(--ink)' : p.sg >= 0 ? 'var(--pos)' : 'var(--neg)'}">${fsel === null ? '' : (p.sg >= 0 ? '+' : '−')}${pct(p.v)}${fsel === null ? '' : ' ' + esc(D.markers[fsel])}</span></div>`; }).join('')}</div>
+    <p class="note">Share of the ${fsel === null ? 'total absolute attribution over all 16 markers' : 'absolute attribution of ' + esc(D.markers[fsel])} carried by each H&amp;E → mIF edge. Click a concept to open it.</p>`;
+}
+
 load().catch(e => { const l = $('loading'); if (l) l.textContent = 'Could not load concepts: ' + e.message; });
 
 }
