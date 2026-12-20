@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H&amp;E and mIF concept maps</title>
+<meta name="claude:search" content="UMAP maps of the concepts in two sparse-autoencoder dictionaries for colorectal cancer tissue, one for H&amp;E and one for multiplex immunofluorescence (mIF), each coloured by its 24 clusters. Switch between the two maps with the tabs. Hover a point to see the tissue tiles where that concept fires, with the matching immunofluorescence, click it for its marker profile, or pick a cluster in the legend to highlight it. Looks like a coloured scatter-plot atlas with a cluster legend beside it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121019);--ink:light-dark(#17131f,#ece8f2);--mute:light-dark(#5d566b,#a69fb3);--line:light-dark(#e4dfea,#2d2839);--panel:light-dark(#f7f3f8,#1b1825);--eos:light-dark(#c2185b,#f06292);--pos:light-dark(#c2185b,#f06292);--neg:light-dark(#2f5fb3,#7aa7f0);--chip:light-dark(#efe9f5,#262133)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4.4vw,46px)}h2{font-size:clamp(24px,3vw,30px)}
+h3{font-size:15px;margin:0 0 8px;font-weight:600}
+.band{padding:clamp(20px,3vw,36px) max(4vw,16px)}
+header{background:#3a2c7a;color:#fff}
+header p{max-width:78ch;margin:10px 0 0;color:#e6e0ff}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,330px);gap:24px;max-width:1400px;margin:0 auto;padding:20px max(3vw,16px) 30px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+#wrap{position:relative;background:var(--panel);border-radius:12px;padding:10px}
+canvas{width:100%;display:block;color:var(--ink);cursor:crosshair}
+#hint{font-size:13px;color:var(--mute);margin:8px 2px 0}
+aside h3{margin-top:14px}
+.lg{display:grid;gap:2px}
+.lg button{display:grid;grid-template-columns:14px 40px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;font:14px Inter,sans-serif;color:var(--ink);background:none;border:0;border-radius:6px;padding:5px 6px;min-height:34px;cursor:pointer}
+.lg button:hover{background:var(--panel)}.lg button[aria-pressed=true]{background:var(--chip);font-weight:600}
+.lg i{width:12px;height:12px;border-radius:50%}
+.lg em{font-style:normal;color:var(--mute);font-size:13px}
+#clear{margin-top:10px;min-height:40px;font:500 14px Inter,sans-serif;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--eos);outline-offset:2px}
+#tip{position:fixed;z-index:20;width:300px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px;box-shadow:0 6px 24px #0004;pointer-events:none}
+#tip small{color:var(--mute)}
+.strip{background-repeat:no-repeat;margin-top:4px}
+nav{display:flex;gap:6px;padding:10px max(4vw,16px) 0;border-bottom:1px solid var(--line)}
+nav button{font:600 15px Inter,sans-serif;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:10px 14px;min-height:44px;cursor:pointer}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--eos)}
+#loading{padding:30px max(4vw,16px);color:var(--mute)}
+dialog{width:min(1100px,96vw);max-height:92vh;border:0;border-radius:12px;padding:0;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+#close{position:sticky;top:0;float:right;margin:10px;min-height:44px;padding:0 16px;font:600 14px Inter,sans-serif;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;z-index:2}
+#detail{padding:22px max(3vw,16px) 40px}
+.kicker{font-size:14px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.chip{font-size:13px;background:var(--chip);border-radius:999px;padding:3px 10px}
+.chip i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.tiles{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px}
+.tile{display:grid;gap:3px}
+.tile div{width:var(--t);height:var(--t);border-radius:4px;background-repeat:no-repeat}
+.tile small{font-size:13px;color:var(--mute)}
+.legend{font-size:13px;color:var(--mute);margin:4px 0 22px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px}
+.bars{display:grid;gap:3px}
+.bar{display:grid;grid-template-columns:82px minmax(0,1fr) 46px;gap:8px;align-items:center;font-size:13px}
+.bar .tr{position:relative;height:14px;background:var(--panel);border-radius:3px}
+.bar .tr::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--mute);opacity:.5}
+.bar .f{position:absolute;top:0;bottom:0;border-radius:3px}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:13px}
+footer p{max-width:90ch;margin:0 0 8px}
+</style>
+</head>
+<body>
+<header class="band">
+<h1>H&amp;E and mIF concept maps</h1>
+<p>Every concept of the H&amp;E dictionary and of the mIF (protein) dictionary, placed by where it fires on 50,000 Orion colorectal cancer tiles and coloured by that dictionary's 24 clusters. Concepts that light up the same tissue sit together.</p>
+</header>
+<nav role="tablist"><button id="tab-h" role="tab" aria-selected="true">H&amp;E concepts</button><button id="tab-p" role="tab" aria-selected="false">mIF concepts</button></nav>
+<div id="loading">Loading concepts…</div>
+<main hidden id="app">
+<div id="wrap"><canvas id="cv" aria-label="UMAP of H&E concepts coloured by 24 morphology clusters"></canvas><p id="hint">Hover a point for its tiles; click it for details. Pick a cluster on the right to highlight it.</p></div>
+<aside><h2 id="lgt">24 clusters</h2><div id="lg"></div><button id="clear" hidden>Show all clusters</button></aside>
+</main>
+<div id="tip" hidden></div>
+<dialog id="dlg"><button id="close" aria-label="Close">Close</button><article id="detail"></article></dialog>
+<footer class="band">
+<p><b>Map.</b> Each concept is its activation pattern over 50,000 random Orion tiles (square-root activations, normalised, PCA to 64 dimensions), embedded with UMAP (cosine, 20 neighbours); concepts firing on fewer than 5 of those tiles are left off. H&amp;E clusters come from neighbourhood co-activation and are named by morphology; mIF clusters come from co-activation plus decoder direction and are named by the measured marker most enriched in their tiles, grouped by that marker's cell type. Grey mIF points fire too rarely to have been clustered. Each cluster's number is written at the median position of its points.</p>
+<p><b>Details.</b> Tiles are 112 µm fields, at most one per slide, ranked by activation; below each is the same field in immunofluorescence (green: the concept's top measured marker, magenta: second, blue: DAPI). The marker profile is the mean measured intensity (log1p, z-scored) of the 200 most activating tiles; attribution is integrated gradients through the prediction head (seed 0).</p>
+<p>H&amp;E dictionary trained on TCGA-COAD/READ GigaPath-O features; mIF dictionary trained on KRONOS2 embeddings of 29 Orion training slides. Images: Orion CRC (Lin et al., Nature Cancer 2023).</p>
+</footer>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// one hue family per group, so 24 clusters stay readable
+const FAMS = {
+  h: [['#8e0b2f', '#c2185b', '#e8507a', '#f29bb4', '#bf360c', '#ff7043', '#a0522d', '#f4a259'],
+      ['#0d3b8e', '#2f5fb3', '#5b8ff0', '#9bbcf5', '#00838f', '#4fb3bf', '#6a4c93'],
+      ['#1b5e20', '#2e9e4f', '#7cc46a', '#b5d96a', '#006d5b'],
+      ['#4a4a4a', '#8a8494', '#b8b0c0', '#7d6b5d']],
+  p: [['#8e0b2f', '#c2185b', '#e8507a', '#f29bb4', '#bf360c', '#ff7043', '#f4a259'],
+      ['#0d3b8e', '#2f5fb3', '#5b8ff0', '#00838f'],
+      ['#1b5e20', '#2e9e4f', '#7cc46a', '#b5d96a', '#006d5b', '#43a047', '#8bc34a'],
+      ['#4a148c', '#7b1fa2', '#ab47bc', '#ce93d8', '#6d4c41', '#a1887f']]};
+let D, U, m = 'h', sel = null, hov = null, P = [];
+const COL = { h: {}, p: {} }, atlasRows = {}, IDX = { h: new Map(), p: new Map() };
+const med = a => { const s = [...a].sort((p, q) => p - q); return s[s.length >> 1]; };
+const CL = () => m === 'h' ? D.clusters : (D.pclusters || []);
+const GR = () => m === 'h' ? D.groups : (D.pgroups || []);
+const ck = it => m === 'h' ? it.cl : (it.pc ?? -1);
+const pre = () => m === 'h' ? 'H' : 'P';
+const clName = k => k >= 0 ? `${m === 'h' ? 'cl' : 'mc'}${String(k).padStart(2, '0')} ${CL()[k].name}` : (m === 'h' ? 'unassigned' : 'too rare to cluster');
+const tag = k => `${m === 'h' ? 'cl' : 'mc'}${String(k).padStart(2, '0')}`;
+
+async function load() {
+  const r = await fetch('data.json'); const rd = r.body.getReader(); let got = 0; const parts = [];
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; $('loading').textContent = `Loading concepts… ${(got / 1e6).toFixed(1)} MB`; }
+  const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+  D = JSON.parse(new TextDecoder().decode(buf)); U = await (await fetch('umap.json')).json();
+  for (const it of [...D.H, ...D.P]) atlasRows[it.atlas] = Math.max(atlasRows[it.atlas] || 0, it.row + 1);
+  for (const it of D.H) IDX.h.set(it.id, it); for (const it of D.P) IDX.p.set(it.id, it);
+  for (const [k, cls] of [['h', D.clusters], ['p', D.pclusters || []]]) {
+    const used = [0, 0, 0, 0];
+    for (const c of [...cls].sort((a, b) => a.grp - b.grp || a.id - b.id)) COL[k][c.id] = FAMS[k][c.grp][used[c.grp]++ % FAMS[k][c.grp].length];
+    COL[k][-1] = '#9996';
+  }
+  $('loading').remove(); $('app').hidden = false; init();
+}
+function bg(it, ti, row, size) {
+  const am = (D.atlas && D.atlas[it.atlas[0]]) || { px: D.px, nt: D.nt }, px = am.px, s = size / px, W = px * am.nt * s, H = atlasRows[it.atlas] * 2 * px * s;
+  return `background-image:url(atlas/${it.atlas}.jpg);background-size:${W}px ${H}px;background-position:-${ti * px * s}px -${(it.row * 2 + row) * px * s}px`;
+}
+function init() {
+  for (const k of ['h', 'p']) $('tab-' + k).onclick = () => setMap(k);
+  $('clear').onclick = () => { sel = null; syncLegend(); draw(); };
+  const cv = $('cv'); cv.onmousemove = hover; cv.onmouseleave = () => { hov = null; $('tip').hidden = true; draw(); };
+  cv.onclick = e => { const it = pick(e); if (it) location.hash = `${m}-${it.id}`; };
+  $('close').onclick = () => $('dlg').close();
+  $('dlg').addEventListener('close', () => { if (/^#[hp]-\d+$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); });
+  $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
+  addEventListener('hashchange', route);
+  addEventListener('claude:export', e => e.detail.setRows('#lg', CL().map(c => ({ cluster: clName(c.id), group: GR()[c.grp], concepts: P.filter(p => ck(p.it) === c.id).length }))));
+  const ro = new ResizeObserver(draw); ro.observe(cv);
+  setMap('h'); route();
+}
+function setMap(k) {
+  m = k; sel = null; hov = null; $('tip').hidden = true;
+  for (const t of ['h', 'p']) $('tab-' + t).setAttribute('aria-selected', t === k);
+  const c = U[k], arr = k === 'h' ? D.H : D.P;
+  P = arr.map(it => ({ it, x: c[2 * it.id], y: c[2 * it.id + 1] })).filter(p => p.x >= 0);
+  const n = {}; for (const p of P) n[ck(p.it)] = (n[ck(p.it)] || 0) + 1;
+  $('lgt').textContent = `24 ${k === 'h' ? 'morphology' : 'mIF'} clusters`;
+  $('cv').setAttribute('aria-label', `UMAP of ${k === 'h' ? 'H&E' : 'mIF'} concepts coloured by 24 clusters`);
+  $('lg').innerHTML = GR().map((g, gi) => `<h3>${esc(g)}</h3><div class="lg">${CL().filter(c => c.grp === gi).map(c =>
+    `<button data-k="${c.id}" aria-pressed="false"><i style="background:${COL[m][c.id]}"></i><b>${tag(c.id)}</b><span>${esc(c.name)}</span><em>${(n[c.id] || 0).toLocaleString()}</em></button>`).join('')}</div>`).join('')
+    + (n[-1] ? `<p class="note">${n[-1].toLocaleString()} concepts shown grey: ${k === 'h' ? 'unassigned' : 'fire too rarely to have been clustered'}.</p>` : '');
+  for (const b of $('lg').querySelectorAll('button')) b.onclick = () => { const kk = +b.dataset.k; sel = sel === kk ? null : kk; syncLegend(); draw(); };
+  syncLegend(); draw();
+}
+function syncLegend() { for (const b of $('lg').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.k === sel); $('clear').hidden = sel === null; }
+function geom() { const cv = $('cv'), w = cv.clientWidth, h = Math.min(w, Math.max(420, innerHeight - 120)); return { cv, w, h, X: x => 14 + x * (w - 28), Y: y => 14 + (1 - y) * (h - 28) }; }
+function draw() {
+  if (!D || !P.length) return; const { cv, w, h, X, Y } = geom(), dpr = devicePixelRatio || 1;
+  cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + 'px'; const x = cv.getContext('2d'); x.scale(dpr, dpr);
+  const order = [...P].sort((a, b) => (ck(a.it) >= 0) - (ck(b.it) >= 0));
+  for (const p of order) { const k = ck(p.it), on = sel === null || k === sel; x.globalAlpha = on ? (sel === null ? (k < 0 ? .5 : .75) : .95) : .07; x.fillStyle = COL[m][k] || '#999'; x.beginPath(); x.arc(X(p.x), Y(p.y), on && sel !== null ? 2.8 : 2.1, 0, 7); x.fill(); }
+  x.globalAlpha = 1; const ink = getComputedStyle(cv).color, bgc = getComputedStyle(document.body).backgroundColor;
+  x.font = '600 13px Inter, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const c of CL()) {
+    if (sel !== null && c.id !== sel) continue;
+    const q = P.filter(p => ck(p.it) === c.id); if (q.length < 5) continue;
+    const mx = med(q.map(p => p.x)), my = med(q.map(p => p.y)), t = tag(c.id);
+    x.lineWidth = 4; x.strokeStyle = bgc; x.strokeText(t, X(mx), Y(my)); x.fillStyle = ink; x.fillText(t, X(mx), Y(my));
+  }
+  if (hov) { const p = P.find(q => q.it === hov); if (p) { x.strokeStyle = ink; x.lineWidth = 2; x.fillStyle = COL[m][ck(hov)] || '#999'; x.beginPath(); x.arc(X(p.x), Y(p.y), 6, 0, 7); x.fill(); x.stroke(); } }
+}
+function pick(e) {
+  const { cv, X, Y } = geom(), r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; let best = null, bd = 49;
+  for (const p of P) { if (sel !== null && ck(p.it) !== sel) continue; const d = (X(p.x) - mx) ** 2 + (Y(p.y) - my) ** 2; if (d < bd) { bd = d; best = p.it; } }
+  return best;
+}
+function hover(e) {
+  const it = pick(e), t = $('tip');
+  if (!it) { if (hov) { hov = null; t.hidden = true; draw(); } return; }
+  if (hov !== it) { hov = it; draw(); }
+  const nt = it.tiles.length, sz = Math.floor(280 / Math.max(nt, 1));
+  t.innerHTML = `<b>${pre()}${it.id}</b> · ${esc(it.lab)}<br><small>${esc(clName(ck(it)))} · fires on ${(it.fire * 100).toFixed(2)}% of tiles${it.g === 0 ? '' : ' · in graph'}</small>
+    <div class="strip" style="width:${sz * nt}px;height:${sz}px;${bg(it, 0, 0, sz)}"></div><div class="strip" style="width:${sz * nt}px;height:${sz}px;${bg(it, 0, 1, sz)}"></div>`;
+  t.hidden = false; t.style.left = Math.min(innerWidth - 310, e.clientX + 14) + 'px'; t.style.top = Math.min(innerHeight - 170, e.clientY + 14) + 'px';
+}
+function route() { const r = /^#([hp])-(\d+)$/.exec(location.hash); if (r) { if (r[1] !== m) setMap(r[1]); show(+r[2]); } else if ($('dlg').open) $('dlg').close(); }
+function bars(vals, scale, dp) {
+  return D.markers.map((mk, i) => { const v = vals[i], w = Math.min(50, Math.abs(v) / scale * 50);
+    return `<div class="bar"><span>${mk}</span><span class="tr"><span class="f" style="${v >= 0 ? 'left:50%' : `left:${50 - w}%`};width:${w}%;background:var(${v >= 0 ? '--pos' : '--neg'})"></span></span><span>${v.toFixed(dp)}</span></div>`; }).join('');
+}
+function show(id) {
+  const it = IDX[m].get(id); if (!it) return;
+  const T = matchMedia('(max-width:600px)').matches ? 96 : 120, igmax = Math.max(1e-9, ...it.igs.map(Math.abs)), mk = D.markers, L = (m === 'h' ? it.out : it.inn) || [];
+  $('detail').innerHTML = `<div class="kicker">${m === 'h' ? 'H&amp;E concept' : 'mIF (protein) concept'}</div><h2>${pre()}${it.id} · ${esc(it.lab)}</h2>
+  <div class="chips"><span class="chip"><i style="background:${COL[m][ck(it)]}"></i>${esc(clName(ck(it)))}</span><span class="chip">fires on ${(it.fire * 100).toFixed(2)}% of tiles</span>
+  <span class="chip">${it.g === 0 ? 'not in the sparse graph' : L.length + ' edges in the sparse graph'}</span>
+  ${m === 'p' && it.g !== 0 ? `<span class="chip">recoverable from H&amp;E: r = ${it.rec == null ? 'n/a' : it.rec.toFixed(2)}</span>` : ''}</div>
+  <div class="tiles" style="--t:${T}px">${it.tiles.map((t, i) => `<div class="tile"><div style="${bg(it, i, 0, T)}" role="img" aria-label="H&E tile ${i + 1}"></div><div style="${bg(it, i, 1, T)}" role="img" aria-label="mIF tile ${i + 1}"></div><small>act ${t.a}</small></div>`).join('')}</div>
+  <div class="legend">Top: H&amp;E. Bottom: same field in mIF.<i style="background:#22dd22"></i>${mk[it.comp[0]]}<i style="background:#dd22dd"></i>${mk[it.comp[1]]}<i style="background:#3355ff"></i>DAPI</div>
+  <div class="grid2"><div><h3>Measured markers in its top tiles</h3><div class="bars">${bars(it.prof, Math.max(1.5, ...it.prof.map(Math.abs)), 1)}</div><p class="note">Mean z of the 200 most activating tiles.</p></div>
+  <div><h3>What the model uses it for</h3><div class="bars">${bars(it.igs.map(v => v / igmax), 1, 2)}</div><p class="note">Signed attribution per predicted marker, scaled to the largest (${igmax.toExponential(1)}).</p></div></div>`;
+  if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0;
+}
+load().catch(e => { const l = $('loading'); if (l) l.textContent = 'Could not load concepts: ' + e.message; });
+
+}
+</script>
+</body>
+</html>
