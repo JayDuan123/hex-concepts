@@ -199,7 +199,7 @@ function hover(e) {
   if (hov !== it) { hov = it; draw(); }
   if (heOnly(it)) {
     const sz = 70;
-    t.innerHTML = `<b>${pre()}${it.id}</b> · ${esc(clName(ck(it)))}<br><small>fires on ${(it.fire * 100).toFixed(2)}% of tiles${it.g === 0 ? '' : ' · in graph'}</small>
+    t.innerHTML = `<b>${pre()}${it.id}</b> · ${esc(it.lab)}<br><small>${esc(clName(ck(it)))} · fires on ${(it.fire * 100).toFixed(2)}% of tiles${it.g === 0 ? '' : ' · in graph'}</small>
       <div class="tg">${it.et.map((_, i) => `<span style="width:${sz}px;height:${sz}px;${bgE(it, i, sz)}"></span>`).join('')}</div>`;
     t.hidden = false; t.style.left = Math.min(innerWidth - 310, e.clientX + 14) + 'px'; t.style.top = Math.min(innerHeight - 200, e.clientY + 14) + 'px'; return;
   }
